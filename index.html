@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Baralho TUTTO</title>
+<meta name="claude:search" content="Baralho digital para o jogo de dados TUTTO. Toca no baralho para virar a próxima das 56 cartas e ler a regra em português. Substitui o baralho físico (deck de cartas, Volle Lotte).">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Figtree:wght@400;600&display=swap">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light;--bg:#1d6b4f;--ink:#fff;--card:#fffdf4;--text:#17201c}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0f3a2b}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0f3a2b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Figtree,system-ui,sans-serif;min-height:100vh}
+main{max-width:420px;margin:0 auto;padding:16px;display:flex;flex-direction:column;gap:14px;align-items:center}
+h1{font:400 2.4rem 'Lilita One',Impact,sans-serif;margin:0}
+p{margin:0}
+#card{width:min(100%,340px);aspect-ratio:5/7;border:3px solid var(--text);border-radius:22px;background:var(--card);color:var(--text);box-shadow:6px 6px 0 var(--text);cursor:pointer;padding:12px;display:flex;flex-direction:column;gap:12px;font:inherit;text-align:center;overflow:auto}
+#card.flip{animation:flip .3s ease-out}
+@keyframes flip{from{transform:rotateY(90deg)}}
+@media (prefers-reduced-motion:reduce){#card.flip{animation:none}}
+.art{flex:1;min-height:130px;border:2px solid var(--text);border-radius:14px;display:grid;place-items:center;font:400 4.6rem 'Lilita One',Impact,sans-serif;background:var(--c)}
+h2{font:400 2rem 'Lilita One',Impact,sans-serif;margin:0}
+.rule{line-height:1.45;padding:0 4px 6px}
+.back{flex:1;border-radius:14px;background:repeating-linear-gradient(45deg,#ffd92f 0 18px,#b9ee2c 18px 36px,#53c7ee 36px 54px);display:grid;place-items:center;border:2px solid var(--text)}
+.back b{background:var(--card);border:3px solid var(--text);border-radius:12px;padding:8px 20px;font:400 3rem 'Lilita One',Impact,sans-serif;transform:rotate(-8deg)}
+.row{display:flex;gap:10px;width:min(100%,340px)}
+.row button{flex:1;padding:12px;border-radius:12px;border:2px solid var(--text);background:var(--card);color:var(--text);font:600 1rem Figtree,system-ui,sans-serif;cursor:pointer}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,summary:focus-visible{outline:4px solid #ffd92f;outline-offset:3px}
+details{width:min(100%,340px)}
+summary{cursor:pointer;padding:8px 0}
+li{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid #ffffff40}
+ul{list-style:none;padding:0;margin:0}
+</style>
+</head>
+<body>
+<main>
+<h1>TUTTO</h1>
+<p id="status" aria-live="polite"></p>
+<button id="card"></button>
+<div class="row"><button id="undo">Voltar atrás</button><button id="reset">Baralhar tudo</button></div>
+<details><summary>Cartas que ainda estão no baralho</summary><ul id="left"></ul></details>
+</main>
+<script>
+const Y='#ffd92f',G='#b9ee2c',B='#53c7ee';
+const T={
+x2:['×2','×2',G,5,'Faz TUTTO para duplicar todos os pontos deste turno. Se parares antes, contam só os pontos normais dos dados.'],
+stop:['Stop','⛔',B,10,'O teu turno termina imediatamente.'],
+fogo:['Fogo de artifício','🎆',Y,5,'Lança até sair um nulo. Após cada lançamento, separa todos os dados e trios válidos. Depois de um TUTTO, continua com os seis dados sem tirar outra carta. No fim, ficas com todos os pontos do turno.'],
+pm:['Mais/Menos','±',G,5,'Tens de fazer TUTTO e não podes parar. Se conseguires, ganhas exatamente 1000 pontos e o líder perde 1000 (cada um, se houver empate na liderança). Se fores tu o líder, não perdes. Um nulo vale zero.'],
+trevo:['Trevo','☘',B,1,'Faz TUTTO duas vezes seguidas no mesmo turno, sem parar. Um nulo vale zero. Se conseguires, o jogo acaba e ganhas, seja qual for a pontuação.'],
+seq:['Sequência','1–6',Y,5,'Só valem os números diferentes de 1 a 6. Em cada lançamento, separa pelo menos um número que ainda não tenhas. Sem número novo, é nulo. Completa para ganhar 2000 pontos; conta como TUTTO, por isso podes continuar.']
+};
+for(const n of [200,300,400,500,600])T['b'+n]=['Bónus '+n,String(n),Y,5,`Faz TUTTO para somar ${n} pontos aos dos dados. Se parares antes, contam só os dados.`];
+const KEY='tutto-baralho';
+let deck=[],drawn=[];
+function shuffle(){
+  deck=Object.keys(T).flatMap(k=>Array(T[k][3]).fill(k));
+  for(let i=deck.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[deck[i],deck[j]]=[deck[j],deck[i]];}
+  drawn=[];
+}
+const $=id=>document.getElementById(id);
+function render(msg){
+  const k=drawn[drawn.length-1],c=$('card');
+  if(k){const[n,i,col,,r]=T[k];c.innerHTML=`<span class="art" style="--c:${col}">${i}</span><h2>${n}</h2><span class="rule">${r}</span>`;}
+  else c.innerHTML='<span class="back"><b>TUTTO</b></span><h2>Tirar carta</h2>';
+  $('status').textContent=msg||(deck.length?`${deck.length} cartas no baralho. Toca na carta para tirar a seguinte.`:'Baralho vazio. Toca na carta para voltar a baralhar.');
+  $('undo').disabled=!drawn.length;
+  $('left').innerHTML=Object.keys(T).map(t=>`<li><span>${T[t][0]}</span><span>${deck.filter(x=>x===t).length}</span></li>`).join('');
+  try{localStorage.setItem(KEY,JSON.stringify({deck,drawn}))}catch(e){}
+}
+let last=0;
+$('card').onclick=()=>{
+  if(Date.now()-last<400)return;
+  last=Date.now();
+  let msg;
+  if(!deck.length){shuffle();msg='Baralho novo, já baralhado.';}
+  drawn.push(deck.pop());
+  render(msg);
+  const c=$('card');c.classList.remove('flip');void c.offsetWidth;c.classList.add('flip');
+};
+$('undo').onclick=()=>{if(drawn.length){deck.push(drawn.pop());render();}};
+let armed;
+$('reset').onclick=e=>{
+  const b=e.target;
+  if(!armed){b.textContent='Confirmar?';armed=setTimeout(()=>{armed=0;b.textContent='Baralhar tudo'},3000);return;}
+  clearTimeout(armed);armed=0;b.textContent='Baralhar tudo';shuffle();render();
+};
+shuffle();
+try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.deck.concat(s.drawn).every(k=>T[k])){deck=s.deck;drawn=s.drawn;}}catch(e){}
+render();
+</script>
+</body>
+</html>
